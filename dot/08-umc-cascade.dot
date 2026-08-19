@@ -37,7 +37,7 @@ digraph umc_cascade_example {
 
     CG_lbl [label="conflict genesis", shape=plaintext, style=filled, fillcolor=none, fontsize=10, fontcolor=gray40, width=0];
 
-    NOTE [label="Vote cascade (blue ancestors vs red ancestors):\n\nT3: blues=0, reds=0  → +1\nH:  blues=1(T3), reds=0  → +1\nT2: blues=2(H,T3), reds=0  → +1\nT1: red → doesn't vote\nG:  blues=0, reds=0  → +1\nF:  red → doesn't vote\nE:  blues=1(G), reds=0  → +1\nC:  blues=2(G,E), reds=0  → +1\nD:  blues=0, reds=2(T1,F)  → +1\nB:  blues=3(C,E,G), reds=2(T1,F)  → +1\nCG: blues=4(B,C,E,G), reds=2(T1,F)\n     4-2+epsilon >= 0 → +1\n\nResult: CG votes +1 → UMC passes", shape=box, style=filled, fillcolor=lightcyan, fontsize=9, width=7];
+    NOTE [label="Vote cascade (e = isqrt(k), sign(0)=+1):\n\nT3: blues=0, reds=0  → +1\nT2: blues=0, reds=0  → +1\nT1: red → doesn't vote\nH:  blues=2(T2,T3), reds=0  → +1\nG:  blues=1(T2), reds=0  → +1\nF:  red → doesn't vote\nE:  blues=4(G,H,T2,T3), reds=0  → +1\nD:  blues=0, reds=2(F,T1)  → 0-2+e ≥ 0 → +1 (deficit saves D)\nC:  blues=5(E,G,H,T2,T3), reds=2(F,T1)  → +1\nB:  blues=6(D,E,G,H,T2,T3), reds=2(F,T1)  → +1\nCG: blues=8(B,C,D,E,G,H,T2,T3), reds=2(F,T1)\n     8-2+e ≥ 0 → +1\n\nFinal: 9 blue votes (+1 each) - 2 reds + e > 0\nResult: UMC passes", shape=box, style=filled, fillcolor=lightcyan, fontsize=9, width=7];
 
     // Blue chain-parent edges
     D -> B [color=blue, penwidth=2.0];

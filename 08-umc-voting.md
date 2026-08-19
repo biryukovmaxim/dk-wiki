@@ -8,20 +8,11 @@ K-Colouring gives us a k-cluster (the blue blocks). But having a large k-cluster
 
 ### Why Simple Majority Isn't Enough
 
-Consider this scenario:
+A natural first attempt: accept a k-cluster if the blues hold a majority of the blocks (or of the work) **across the whole conflict zone**. This global count is not enough, because it says nothing about *where* inside the zone the majority lives. A cluster can pile up its majority in one region of the DAG, leave honest blocks elsewhere outnumbered, and still win the global count.
 
-```
-genesis → A → B → C → D → E → F → G → H
+This is not hypothetical. In the freeloading attack worked out below, the k = 5 colouring gives the blues a 12-to-5 supermajority in the zone (71%) — any global-majority rule accepts it. Yet the honest block H6 looks at its own future and sees 1 blue block against 5 red ones. The attack is invisible to a global count and fatal to H6's local view.
 
-A cluster that covers 51% of the DAG but only in the distant past:
-  Blue: {genesis, A}
-  Red:  {B, C, D, E, F, G, H}
-
-This cluster covers 51% of genesis's future (genesis + A = 2 out of 4),
-but from H's perspective, the cluster covers 0% of its future.
-```
-
-A simple "51% of total blocks" check is vulnerable to attacks where the cluster covers the past but not the present. We need **Uniform Majority Coverage (UMC)**.
+We therefore require **Uniform Majority Coverage (UMC)**: every blue block — not just genesis — must see a blue majority in its own future. The full attack walkthrough is in [The Attack UMC Voting Defeats](#the-attack-umc-voting-defeats-freeloading) below.
 
 ## d-UMC Definition
 
@@ -74,7 +65,7 @@ Input:  G — the DAG (restricted to the conflict zone)
 Output: vote — +1 if U is a e-UMC, -1 otherwise
 
 function UMC-Voting(G, U, e):
-    # Sum votes from all blue blocks in U's future
+    # Sum the future-votes of all blue blocks in G
     v = 0
     for each block B in U ∩ G:
         v += UMC-Voting(future(B) ∩ G, U ∩ future(B) ∩ G, e)
@@ -96,33 +87,119 @@ function UMC-Voting(G, U, e):
 3. **Cascade**: Votes flow from future to past. A block's vote depends on votes from its future.
 4. **Genesis decides**: If genesis's vote is positive, the cluster passes UMC.
 
-#### Example
+#### Example (Warm-Up: All Votes Positive)
 
 ![UMC cascade voting example](png/08-umc-cascade.png)
 
-Blues: {genesis, B, C, E, G} | Reds: {D, F}
+This is the running DAG from Chapters 3–7. Blues: {CG, B, C, D, E, G, H, T2, T3} (9 blues) | Reds: {F, T1} (2 reds). The deficit is e = ⌊√k⌋; with k = 4, e = 2.
 
-Vote computation flows from future to past:
+Votes are computed from future to past — a block's vote is only known once every blue in its future has voted:
 
-| Block | Future blues vote sum | Red count | Result |
-|-------|----------------------|-----------|--------|
-| G | 0 | 0 | +1 |
-| E | vote(G)=1 | 0 | +1 |
-| F | red | — | doesn't vote |
-| C | vote(E)=1 | 0 | +1 |
-| D | red | — | doesn't vote |
-| B | vote(C)+vote(E)+vote(G)=3 | 2 (D,F) | 3-2+e≥0 → +1 |
-| genesis | vote(B)+vote(C)+vote(E)+vote(G)=4 | 2 (D,F) | 4-2+e≥0 → +1 |
+| Block | Blues in its future (their votes) | Reds in its future | score = v − r + e | Vote |
+|-------|-----------------------------------|--------------------|--------------------|------|
+| T3 | — (tip) | 0 | 0 − 0 + e | +1 |
+| T2 | — (tip) | 0 | 0 − 0 + e | +1 |
+| T1 | red — doesn't vote | — | — | — |
+| H | T2, T3 (+2) | 0 | 2 + e | +1 |
+| G | T2 (+1) | 0 | 1 + e | +1 |
+| F | red — doesn't vote | — | — | — |
+| E | G, H, T2, T3 (+4) | 0 | 4 + e | +1 |
+| D | none | F, T1 (2) | 0 − 2 + e | +1 *(deficit!)* |
+| C | E, G, H, T2, T3 (+5) | F, T1 (2) | 3 + e | +1 |
+| B | D, E, G, H, T2, T3 (+6) | F, T1 (2) | 4 + e | +1 |
+| CG | B, C, D, E, G, H, T2, T3 (+8) | F, T1 (2) | 6 + e | +1 |
 
-Genesis's vote = +1, so UMC passes.
+Two things to note:
 
-#### Counter-example: Minority Blues Fail
+- **D survives only because of the deficit**: no blues at all in its future against 2 reds (0 − 2 + e ≥ 0 requires e ≥ 2). With a smaller deficit D would vote −1.
+- **Futures, not anticones**: B's future contains E (via the cross edge E→B) but not C — C is in B's anticone, and anticone blocks contribute nothing to B's vote.
 
-![UMC voting: minority blues fail](png/08-umc-minority.png)
+The final vote over the zone: v = 9 × (+1) − 2 + e = 7 + e > 0 → **UMC passes**.
 
-When blues are a minority, the cascade produces a negative vote at genesis and UMC fails.
+## The Attack UMC Voting Defeats: Freeloading
 
-#### Why Cascade Is Better Than Naive
+Recall the freeloading attack from Chapter 02: the attacker mines a chain A1→A2→A3→A4→A5 parallel to the honest chain and merges it in with A6 (referencing H6 and A5). With a fixed k = 5, all attacker blocks fit in the 5-cluster — they are coloured blue, and the honest blocks H7–H11 are pushed out (red). The attacker rides the honest network's work while excluding honest blocks.
+
+Set k = 5, so the deficit is e = ⌊√5⌋ = 2. The colouring:
+
+- Blues (12): H1–H6, A1–A6
+- Reds (5): H7–H11
+
+Globally this looks great for the blues: 12 of 17 blocks, a 71% majority. A global-majority check would accept the colouring and the attack would succeed. Now watch UMC vote on it.
+
+![Freeloading attack, UMC voting at k=5](png/08-umc-attack-k5.png)
+
+Every block here carries equal work, so counting blocks equals counting work; the real implementation weighs each vote by actual block work.
+
+### The Vote, Candidate by Candidate
+
+Votes flow from tips (future) down to genesis (past):
+
+| Step | Block | Colour | Blues in its future (their votes) | Reds in its future | score = v − r + e | Vote |
+|------|-------|--------|-----------------------------------|--------------------|--------------------|------|
+| 1 | A6 | blue | — (tip) | 0 | 0 − 0 + 2 | **+1** |
+| 2 | H11 | red | — | — | — | doesn't vote |
+| 3 | H10 | red | — | — | — | doesn't vote |
+| 4 | H9 | red | — | — | — | doesn't vote |
+| 5 | H8 | red | — | — | — | doesn't vote |
+| 6 | H7 | red | — | — | — | doesn't vote |
+| 7 | A5 | blue | A6 (+1) | 0 | 1 − 0 + 2 | +1 |
+| 8 | A4 | blue | A5, A6 (+2) | 0 | 2 − 0 + 2 | +1 |
+| 9 | A3 | blue | A4…A6 (+3) | 0 | 3 − 0 + 2 | +1 |
+| 10 | A2 | blue | A3…A6 (+4) | 0 | 4 − 0 + 2 | +1 |
+| 11 | A1 | blue | A2…A6 (+5) | 0 | 5 − 0 + 2 | +1 |
+| 12 | **H6** | blue | A6 (+1) | H7–H11 (5) | 1 − 5 + 2 = **−2** | **−1** |
+| 13 | H5 | blue | H6 (−1), A6 (+1) → 0 | 5 | 0 − 5 + 2 | −1 |
+| 14 | H4 | blue | H5, H6 (−2), A6 (+1) → −1 | 5 | −1 − 5 + 2 | −1 |
+| 15 | H3 | blue | H4–H6 (−3), A6 (+1) → −2 | 5 | −2 − 5 + 2 | −1 |
+| 16 | H2 | blue | H3–H6 (−4), A6 (+1) → −3 | 5 | −3 − 5 + 2 | −1 |
+| 17 | **H1** | blue | H2–H6 (−5), A1–A6 (+6) → +1 | 5 | 1 − 5 + 2 = **−2** | **−1** |
+
+What happened, step by step:
+
+- **Steps 1–11**: the attacker chain is a closed echo chamber. Each attacker block sees only other attacker blocks above it, so all vote +1. No honest block references A1–A5, so those +1s never enter an honest block's future.
+- **Step 12 — the attack is caught**: H6 is the first honest block whose future contains the damage. Above it are the 5 excluded honest blocks (red) and a single blue, A6 — the only attacker block the honest side references. 1 − 5 + 2 = −2 → **H6 votes −1**.
+- **Steps 13–16 — the cascade**: H6's −1 now poisons H5's count, whose −1 poisons H4's, and so on down the honest chain. Each level inherits the negativity and adds its own red burden.
+- **Step 17 — genesis decides**: even the six attacker +1 votes (v = −5 + 6 = +1) cannot pay for the 5 reds; genesis scores −2 and votes −1.
+
+The final vote over the zone (Algorithm 6, line 3): v = 6 × (+1) + 6 × (−1) = 0, then 0 − 5 + 2 = **−3 → the colouring fails UMC**.
+
+The paper calls blocks whose local check fails *outliers* — they are cast out and counted outside the cluster. The incremental implementation does exactly this: failed blues are popped into a secondary heap as negative blues, and their work raises the bar the remaining blues must clear.
+
+### The Rescue: Rank Search Finds k = 0
+
+A failed UMC vote is not a dead end — it is the signal that this k is too permissive. Calculate-Rank searches for the **smallest k whose colouring passes UMC**: it grows k until a colouring passes, then binary-searches back down to the minimum. Here the search stops at **k = 0** (deficit e = ⌊√0⌋ = 0) — the permissive k = 5 colouring is never accepted, and even when tried it already failed UMC above:
+
+- Blues (10): the honest chain H1–H7, H9–H11
+- Red (6): A1–A6 — the entire attacker chain
+- Gray: H8 — gray blocks participate in neither the cluster nor the vote
+
+![Freeloading attack resolved at k=0](png/08-umc-pass-k0.png)
+
+| Block | Blues in its future | Reds in its future | score = v − r + e | Vote |
+|-------|---------------------|--------------------|--------------------|------|
+| H11 | — (tip) | 0 | 0 − 0 + 0 | +1 *(sign(0) = +1)* |
+| H10 | H11 (+1) | 0 | +1 | +1 |
+| H9 | H10, H11 (+2) | 0 | +2 | +1 |
+| H8 | gray — skipped | — | — | — |
+| H7 | H9, H10, H11 (+3) | 0 | +3 | +1 |
+| A1–A6 | red — don't vote | — | — | — |
+| H6 | H7, H9–H11 (+4) | A6 (1) | 4 − 1 + 0 | +1 |
+| H2–H5 | all future blues (+5 and up) | A6 (1) | ≥ +4 | +1 |
+| H1 | 9 blues (+9) | A1–A6 (6) | 9 − 6 + 0 | +1 |
+
+The final vote: v = 10 × (+1) − 6 + 0 = **+4 → UMC passes**. The honest chain is the cluster, every attacker block is excluded, and the attack is neutralized — exactly the outcome Chapter 02 promised. Rank = 0, and the freeloading attack never gets off the ground.
+
+### Why UMC Helps
+
+| | Global majority check | UMC voting |
+|---|---|---|
+| **k = 5 colouring** | 12 blues vs 5 reds (71%) → **accepts** — attack succeeds | H6 scores −2, cascade drags genesis to −1, final vote −3 → **rejects** |
+| **Consequence** | attacker blocks blue, honest H7–H11 pushed out | rank resolves to k = 0, attacker fully excluded |
+
+The deeper reason UMC works is that it makes the coverage property **Markovian**: every new honest block re-poses the challenge, because it too must see a blue majority in its future. An attacker with a hashrate minority cannot keep winning these local races as honest blocks keep arriving; against a single global count, one concentrated blob of blocks suffices to win once and forever. The deficit e = ⌊√k⌋ absorbs the brief window (roughly the network delay) during which a fresh honest block's future legitimately looks thin.
+
+## Why The Cascade Is Better Than Naive
 
 The cascade approach has a key advantage: **memoization**. Once a block's vote is computed, it can be reused by all blocks in its past. This reduces redundant computation.
 

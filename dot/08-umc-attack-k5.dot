@@ -1,0 +1,71 @@
+digraph umc_attack_k5 {
+    rankdir=TB;
+    nodesep=0.5;
+    ranksep=0.4;
+    node [shape=circle, style=filled, fontsize=9, width=0.6, height=0.6];
+    edge [arrowsize=0.6, color=gray60];
+
+    label="Freeloading attack — UMC voting at k=5 (deficit e=isqrt(5)=2)\nBlues hold a global majority (12 vs 5), a global count would PASS.\nBut H6 sees 1 blue vs 5 reds in its future → votes -1,\nand -1s cascade down the honest chain → vote(H1) = -1 → colouring REJECTED";
+
+    GEN [label="H1\n(genesis)", fillcolor=lightskyblue, shape=doublecircle, xlabel="-1"];
+
+    // Honest blocks that are blue in the k=5 colouring — all vote -1
+    H2 [label="H2", fillcolor=lightskyblue, xlabel="-1"];
+    H3 [label="H3", fillcolor=lightskyblue, xlabel="-1"];
+    H4 [label="H4", fillcolor=lightskyblue, xlabel="-1"];
+    H5 [label="H5", fillcolor=lightskyblue, xlabel="-1"];
+    H6 [label="H6", fillcolor=lightskyblue, xlabel="-1"];
+
+    // Attacker blocks — blue in the k=5 colouring, all vote +1
+    A1 [label="A1", fillcolor=lightskyblue, style="filled,dashed", xlabel="+1"];
+    A2 [label="A2", fillcolor=lightskyblue, style="filled,dashed", xlabel="+1"];
+    A3 [label="A3", fillcolor=lightskyblue, style="filled,dashed", xlabel="+1"];
+    A4 [label="A4", fillcolor=lightskyblue, style="filled,dashed", xlabel="+1"];
+    A5 [label="A5", fillcolor=lightskyblue, style="filled,dashed", xlabel="+1"];
+    A6 [label="A6", fillcolor=lightskyblue, style="filled,dashed", xlabel="+1"];
+
+    // Honest blocks excluded by the attack — red, don't vote
+    H7 [label="H7", fillcolor=salmon, xlabel="red"];
+    H8 [label="H8", fillcolor=salmon, xlabel="red"];
+    H9 [label="H9", fillcolor=salmon, xlabel="red"];
+    H10 [label="H10", fillcolor=salmon, xlabel="red"];
+    H11 [label="H11", fillcolor=salmon, xlabel="red"];
+
+    // Virtual block
+    V [label="V\n(virtual)", fillcolor=none, style="dashed", shape=circle, width=0.6, height=0.6];
+
+    // Force ranking
+    { rank=same; V; }
+    { rank=same; H11; A6; }
+    { rank=same; H10; }
+    { rank=same; H8; H9; }
+    { rank=same; H7; A5; }
+    { rank=same; H6; A4; }
+    { rank=same; H5; A3; }
+    { rank=same; H4; A2; }
+    { rank=same; H3; A1; }
+    { rank=same; H2; }
+    { rank=same; GEN; }
+
+    // Edges point backwards (newer → older)
+    V -> H11;
+    V -> A6;
+    A6 -> H6;
+    A6 -> A5;
+    H11 -> H10;
+    H10 -> H8;
+    H10 -> H9;
+    H8 -> H7;
+    H9 -> H7;
+    H7 -> H6;
+    H6 -> H5;
+    H5 -> H4;
+    H4 -> H3;
+    H3 -> H2;
+    H2 -> GEN;
+    A5 -> A4;
+    A4 -> A3;
+    A3 -> A2;
+    A2 -> A1;
+    A1 -> GEN;
+}

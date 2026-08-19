@@ -1,0 +1,69 @@
+digraph umc_pass_k0 {
+    rankdir=TB;
+    nodesep=0.5;
+    ranksep=0.4;
+    node [shape=circle, style=filled, fontsize=9, width=0.6, height=0.6];
+    edge [arrowsize=0.6, color=gray60];
+
+    label="Same DAG, k=0 colouring (deficit e=isqrt(0)=0) — UMC PASSES\nAttacker blocks are red, honest chain is blue (H8 gray — grays don't vote).\nEvery blue sees a blue majority in its future → all votes +1";
+
+    GEN [label="H1\n(genesis)", fillcolor=lightskyblue, shape=doublecircle, xlabel="+1"];
+
+    // Honest chain — blue, all vote +1 (H8 is gray: not in the cluster, doesn't vote)
+    H2 [label="H2", fillcolor=lightskyblue, xlabel="+1"];
+    H3 [label="H3", fillcolor=lightskyblue, xlabel="+1"];
+    H4 [label="H4", fillcolor=lightskyblue, xlabel="+1"];
+    H5 [label="H5", fillcolor=lightskyblue, xlabel="+1"];
+    H6 [label="H6", fillcolor=lightskyblue, xlabel="+1"];
+    H7 [label="H7", fillcolor=lightskyblue, xlabel="+1"];
+    H8 [label="H8", fillcolor=lightgray, xlabel="gray"];
+    H9 [label="H9", fillcolor=lightskyblue, xlabel="+1"];
+    H10 [label="H10", fillcolor=lightskyblue, xlabel="+1"];
+    H11 [label="H11", fillcolor=lightskyblue, xlabel="+1"];
+
+    // Attacker blocks — red at k=0, don't vote
+    A1 [label="A1", fillcolor=salmon, xlabel="red"];
+    A2 [label="A2", fillcolor=salmon, xlabel="red"];
+    A3 [label="A3", fillcolor=salmon, xlabel="red"];
+    A4 [label="A4", fillcolor=salmon, xlabel="red"];
+    A5 [label="A5", fillcolor=salmon, xlabel="red"];
+    A6 [label="A6", fillcolor=salmon, xlabel="red"];
+
+    // Virtual block
+    V [label="V\n(virtual)", fillcolor=none, style="dashed", shape=circle, width=0.6, height=0.6];
+
+    // Force ranking
+    { rank=same; V; }
+    { rank=same; H11; A6; }
+    { rank=same; H10; }
+    { rank=same; H8; H9; }
+    { rank=same; H7; A5; }
+    { rank=same; H6; A4; }
+    { rank=same; H5; A3; }
+    { rank=same; H4; A2; }
+    { rank=same; H3; A1; }
+    { rank=same; H2; }
+    { rank=same; GEN; }
+
+    // Edges point backwards (newer → older)
+    V -> H11;
+    V -> A6;
+    A6 -> H6;
+    A6 -> A5;
+    H11 -> H10;
+    H10 -> H8;
+    H10 -> H9;
+    H8 -> H7;
+    H9 -> H7;
+    H7 -> H6;
+    H6 -> H5;
+    H5 -> H4;
+    H4 -> H3;
+    H3 -> H2;
+    H2 -> GEN;
+    A5 -> A4;
+    A4 -> A3;
+    A3 -> A2;
+    A2 -> A1;
+    A1 -> GEN;
+}
