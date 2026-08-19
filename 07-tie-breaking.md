@@ -141,49 +141,53 @@ In other words, we penalize the side that is **still** using excessive rank, for
 
 ![Tie-breaking: high-rank witnesses](png/07-tie-breaking-example.png)
 
-**Setup.** Two subgroups tie at rank k = 3, so Algorithm 4 runs:
+**Setup.** A latency burst splits the zone three ways above the conflict genesis `CG`:
 
-- **Subgroup 1 (attacker)** mines a thin parallel chain `CG → B1 → B2 → B3 → B4`. Its blocks reference nothing off their own chain — the attacker deliberately keeps its side wide to maintain the tie (the same freeloading strategy as Chapter 02).
-- **Subgroup 2 (honest)** builds `CG → C1 → C2 → C3 → C4`, with an off-chain block `H1` — mined concurrently with `C2` — merged at `C3`. Crucially, `C2` also references `B1` — honest miners merge attacker blocks they have seen.
+- **Subgroup A (attacker)** mines a thin parallel chain `CG → A1 → … → A5`. Its blocks reference nothing off their own chain — the freeloading strategy from Chapter 02.
+- **Subgroup C** builds `CG → C1 → … → C5`, merging `D1` late (at `C4`) and `D2` (at `C5`).
+- **Subgroup D** builds `CG → D1 → … → D5`, merging `C1` early (at `D3`), `C2` (at `D5`), and its own side block `S1` (at `D4`).
 
-In the diagram: the dashed-outline chain is the attacker's, gray dashed edges are non-selected parent references — `C2 → B1` (merging an attacker block) and `C3 → H1` (merging an honest side block) — and **doublecircles are high-rank witnesses** (`w1` = witness against subgroup 1, `w2` = witness against subgroup 2). Note that `H1` hangs off `C1`, not off `C2`: parent sets must be antichains (a block never references both a block and one of its ancestors), so `C3`'s parents `{C2, H1}` have to be concurrent.
+We use the equal-work simplification: blue work = the number of blocks in a block's past, shown as `bw` labels (e.g. `bw(C4) = 5`: the three C-blocks below it, `CG`, and the merged `D1`). Because D merges earliest and carries the extra block, `D5` has the most blue work (8).
 
-As in Chapter 08, we use the equal-work simplification: blue work = the number of blue blocks accumulated on the chain below a block (the real protocol weighs each block by its actual work). So C2 = C1 + itself + the merged B1 = 3, and C3 = C2 + itself + the merged H1 = 5.
+**Step 0 — the tie.** Hierarchical conflict resolution (Chapter 04) first asks each subgroup for its **rank**: the minimum k at which its committed colouring passes UMC voting (Chapter 06). Running the rank search:
 
-| Block | B1 | B2 | B3 | B4 | C1 | C2 | H1 | C3 | C4 |
-|-------|----|----|----|----|----|----|----|----|----|
-| blue work | 1 | 2 | 3 | 4 | 1 | 3 | 2 | 5 | 6 |
+| k | Subgroup A | Subgroup C | Subgroup D |
+|---|---|---|---|
+| 0–3 | fail | fail | fail |
+| **4** | fail | **pass** | **pass** |
+| 5 | pass | pass | pass |
 
-**Step 1 — reference cluster.** The free-search colouring of this small zone includes every block, so F = {CG, B1–B4, C1–C4, H1}. (Deriving the free cluster is Chapter 05's machinery; nothing in this example depends on its details.)
+Why does everyone fail at low k? With three sides, each subgroup's committed colouring counts the *other two* sides' unmerged blocks as red — every side starts outnumbered. Raising k helps twice over: the deficit e = ⌊√k⌋ grows, and each colouring may absorb more of the blocks its side merged. At k = 4 (e = 2) both honest sides clear the bar; the attacker's colouring has no merges to absorb and stays red-heavy — its rank is 5.
 
-**Step 2 — conditioned chains.**
+So the attacker is eliminated outright by rank, **C and D tie at k = 4, and Algorithm 4 runs.**
 
-- chain₁ = CG → B1 → B2 → B3 → B4 (virtual committed to the attacker's tip B4)
-- chain₂ = CG → C1 → C2 → C3 → C4 (virtual committed to the honest tip C4)
+> This example is not a thought experiment: the DAG was fed through the reference implementation (`tie_breaking` harness in `rusty-kaspa`), which reproduces every number below — the tie at k = 4, the witness sets, and the winner.
 
-**Step 3 — high-rank witnesses.** With k′ = k − 1 = 2, a block is a witness when more than 2 chain blocks are concurrent with it (the paper's full loop over k′ ∈ {⌊k/2⌋, …, k} yields the same witness sets here).
+**Step 1 — reference cluster F.** The free-search colouring at g(4) = ⌊√4⌋ = 2 yields F = {CG, C1, D1, D2, D3, D4, D5}, with the free chain running down the D-spine: the unbiased cluster forms around the side carrying the most blue work. (Deriving the free cluster is Chapter 05's machinery.)
 
-*Against subgroup 1* — for each honest block, count chain₁ blocks concurrent with it:
+**Step 2 — conditioned chains.** At k′ = k − 1 = 3:
 
-| F-block | C1 | C2 | H1 | C3 | C4 |
-|---------|----|----|----|----|----|
-| concurrent chain₁ blocks | B1, B2, B3, B4 (4) | B2, B3, B4 (3) | B1, B2, B3, B4 (4) | B2, B3, B4 (3) | B2, B3, B4 (3) |
-| witness? | ✓ | ✓ | ✓ | ✓ | ✓ |
+- chain_C = CG → C1 → C2 → C3 → C4 → C5 (virtual committed to C5)
+- chain_D = CG → D1 → D2 → D3 → D4 → D5 (virtual committed to D5)
 
-Every honest block testifies against the attacker — the attacker's chain never merged any of them, so they all remain in its anticone. (H1 counts 4, like C1: unlike its sibling C2, it never merged B1.) max(C₁) = **C4, blue work 6**: the attacker was still using excessive rank at the very top of the DAG.
+**Step 3 — high-rank witnesses.** For every block in F, count how many chain blocks it is concurrent with; a block is a witness when that count exceeds k′ = 3.
 
-*Against subgroup 2* — for each attacker block, count chain₂ blocks concurrent with it:
+*Against subgroup C:*
 
-| F-block | B1 | B2 | B3 | B4 |
-|---------|----|----|----|----|
-| concurrent chain₂ blocks | C1 (1) | C1, C2, C3, C4 (4) | C1, C2, C3, C4 (4) | C1, C2, C3, C4 (4) |
-| witness? | ✗ | ✓ | ✓ | ✓ |
+| F-block | C1 | D1 | D2 | D3 | D4 | D5 |
+|---------|----|----|----|----|----|----|
+| concurrent chain_C blocks | — (own chain) | C1, C2, C3 (3) | C1–C4 (4) | C2–C5 (4) | C2–C5 (4) | C3–C5 (3) |
+| witness? | ✗ | ✗ | ✓ | ✓ | ✓ | ✗ |
 
-B1 is **spared** because C2 references it: the honest side merged the attacker's fork block early, so B1 is concurrent only with C1 (count 1 ≤ k′). max(C₂) = **B4, blue work 4**.
+Read the escapes: `D1` is concurrent with only three chain blocks because `C4` merged it; `D5` escapes because it merged `C2` itself (a block is never concurrent with its own ancestors). `D2`, `D3`, `D4` never merged anything on the C side and were never merged by it — each stayed concurrent with four chain blocks. Note that `S1` is concurrent with the *entire* C-chain but is **not in F**, so it cannot testify. max(C_C) = **D4, blue work 6** — C's width persisted nearly to the top.
 
-**Step 4 — winner.** Compare latest witnesses: blue work 4 < 6, so **subgroup 2 (the honest side) wins the tie**.
+*Against subgroup D:* the only off-chain F-block is `C1`, concurrent with just `{D1, D2}` (2) — `D3` merged it early. No witness fires, so C_D falls back to the baseline witness: **CG, blue work 0**.
 
-**Reading the clock.** The attacker's latest witness is C4, the honest chain's tip — blue work 6, the network's total work right now. The honest side's latest witness is B4, also a freshly mined tip, but one carrying only 4 units of blue work, because the attacker's chain absorbs nothing. Blue work, not wall-clock time or height, is the clock: to push its "last offense" later than the honest side's, the attacker would have to put real blue work into the very chain it is withholding merges from. That is the recovery property — **breaking the tie honestly costs the same as mining honestly**, so the attacker either starts competing on lower ranks or keeps losing every tie-break.
+**Step 4 — winner.** Compare latest witnesses: 0 < 6, so **subgroup D wins the tie**. The selected parent is `D5`, with `C5` and `A5` ordered after it.
+
+**Reading the result.** D won for exactly the reasons the algorithm is designed to reward: it merged the other side's fork block earliest (`D3 → C1`), so nothing in the reference cluster stayed concurrent with its chain; C, which merged later (`C4 → D1`), was still running past D's blocks (`D2`–`D4`) almost to the top. The recovery property holds as advertised: for C to have won, its latest witness would have had to carry less blue work — meaning C would have had to stop being concurrent with the reference cluster earlier, by actually merging D's blocks. Competing, not freeloading, is the only way to win a tie.
+
+*(The paper's version unions witnesses over k′ ∈ {⌊k/2⌋, …, k}: at k′ = 2 the bar drops to > 2, and `D1` and `D5` would join the witnesses against C — the latest witness is still `D4`, so the winner is unchanged. The implementation checks only k′ = k − 1, as noted above.)*
 
 ## The g(k) = floor(sqrt(k)) Choice
 
