@@ -144,15 +144,15 @@ In other words, we penalize the side that is **still** using excessive rank, for
 **Setup.** Two subgroups tie at rank k = 3, so Algorithm 4 runs:
 
 - **Subgroup 1 (attacker)** mines a thin parallel chain `CG → B1 → B2 → B3 → B4`. Its blocks reference nothing off their own chain — the attacker deliberately keeps its side wide to maintain the tie (the same freeloading strategy as Chapter 02).
-- **Subgroup 2 (honest)** builds `CG → C1 → C2 → C3 → C4`, with a side block `H1` merged at `C3`. Crucially, `C2` also references `B1` — honest miners merge attacker blocks they have seen.
+- **Subgroup 2 (honest)** builds `CG → C1 → C2 → C3 → C4`, with an off-chain block `H1` — mined concurrently with `C2` — merged at `C3`. Crucially, `C2` also references `B1` — honest miners merge attacker blocks they have seen.
 
-In the diagram: the dashed-outline chain is the attacker's, `C2 → B1` is the gray dashed merge edge, and **doublecircles are high-rank witnesses** (`w1` = witness against subgroup 1, `w2` = witness against subgroup 2).
+In the diagram: the dashed-outline chain is the attacker's, gray dashed edges are non-selected parent references — `C2 → B1` (merging an attacker block) and `C3 → H1` (merging an honest side block) — and **doublecircles are high-rank witnesses** (`w1` = witness against subgroup 1, `w2` = witness against subgroup 2). Note that `H1` hangs off `C1`, not off `C2`: parent sets must be antichains (a block never references both a block and one of its ancestors), so `C3`'s parents `{C2, H1}` have to be concurrent.
 
 As in Chapter 08, we use the equal-work simplification: blue work = the number of blue blocks accumulated on the chain below a block (the real protocol weighs each block by its actual work). So C2 = C1 + itself + the merged B1 = 3, and C3 = C2 + itself + the merged H1 = 5.
 
 | Block | B1 | B2 | B3 | B4 | C1 | C2 | H1 | C3 | C4 |
 |-------|----|----|----|----|----|----|----|----|----|
-| blue work | 1 | 2 | 3 | 4 | 1 | 3 | 4 | 5 | 6 |
+| blue work | 1 | 2 | 3 | 4 | 1 | 3 | 2 | 5 | 6 |
 
 **Step 1 — reference cluster.** The free-search colouring of this small zone includes every block, so F = {CG, B1–B4, C1–C4, H1}. (Deriving the free cluster is Chapter 05's machinery; nothing in this example depends on its details.)
 
@@ -167,10 +167,10 @@ As in Chapter 08, we use the equal-work simplification: blue work = the number o
 
 | F-block | C1 | C2 | H1 | C3 | C4 |
 |---------|----|----|----|----|----|
-| concurrent chain₁ blocks | B1, B2, B3, B4 (4) | B2, B3, B4 (3) | B2, B3, B4 (3) | B2, B3, B4 (3) | B2, B3, B4 (3) |
+| concurrent chain₁ blocks | B1, B2, B3, B4 (4) | B2, B3, B4 (3) | B1, B2, B3, B4 (4) | B2, B3, B4 (3) | B2, B3, B4 (3) |
 | witness? | ✓ | ✓ | ✓ | ✓ | ✓ |
 
-Every honest block testifies against the attacker — the attacker's chain never merged any of them, so they all remain in its anticone. max(C₁) = **C4, blue work 6**: the attacker was still using excessive rank at the very top of the DAG.
+Every honest block testifies against the attacker — the attacker's chain never merged any of them, so they all remain in its anticone. (H1 counts 4, like C1: unlike its sibling C2, it never merged B1.) max(C₁) = **C4, blue work 6**: the attacker was still using excessive rank at the very top of the DAG.
 
 *Against subgroup 2* — for each attacker block, count chain₂ blocks concurrent with it:
 

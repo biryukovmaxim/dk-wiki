@@ -30,14 +30,14 @@ digraph tie_breaking_example {
         color=blue;
         C1 [label="C1", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 1\nw1"];
         C2 [label="C2", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 3\nw1"];
-        H1 [label="H1", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 4\nw1"];
+        H1 [label="H1", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 2\nw1"];
         C3 [label="C3", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 5\nw1"];
         C4 [label="C4", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 6\nw1"];
     }
 
     CG_lbl [label="conflict genesis", shape=plaintext, style=filled, fillcolor=none, fontsize=10, fontcolor=gray40, width=0];
 
-    NOTE [label="k = 3 (tie), k' = k-1 = 2 → witness if concurrent chain blocks > 2\n\nchain1 (attacker): CG→B1→B2→B3→B4\nchain2 (honest):   CG→C1→C2→C3→C4  (H1 merged at C3, C2 merges B1)\n\nAgainst subgroup 1: C1(4), C2(3), H1(3), C3(3), C4(3)\n  → latest witness C4, bw 6 (attacker still too wide at the very top)\nAgainst subgroup 2: B2(4), B3(4), B4(4); B1 spared (C2 merged it)\n  → latest witness B4, bw 4\n\nWinner: Subgroup 2 (4 < 6)", shape=box, style=filled, fillcolor=lightcyan, fontsize=9, width=7];
+    NOTE [label="k = 3 (tie), k' = k-1 = 2 → witness if concurrent chain blocks > 2\n\nchain1 (attacker): CG→B1→B2→B3→B4\nchain2 (honest):   CG→C1→C2→C3→C4  (H1 sibling of C2, merged at C3; C2 merges B1)\n\nAgainst subgroup 1: C1(4), C2(3), H1(4), C3(3), C4(3)\n  → latest witness C4, bw 6 (attacker still too wide at the very top)\nAgainst subgroup 2: B2(4), B3(4), B4(4); B1 spared (C2 merged it)\n  → latest witness B4, bw 4\n\nWinner: Subgroup 2 (4 < 6)", shape=box, style=filled, fillcolor=lightcyan, fontsize=9, width=7];
 
     // Chain-parent edges (selected parent), thick blue
     B4 -> B3 [color=blue, penwidth=2.0];
@@ -48,7 +48,7 @@ digraph tie_breaking_example {
     C3 -> C2 [color=blue, penwidth=2.0];
     C2 -> C1 [color=blue, penwidth=2.0];
     C1 -> CG [color=blue, penwidth=2.0];
-    H1 -> C2 [color=blue, penwidth=2.0];
+    H1 -> C1 [color=blue, penwidth=2.0];
 
     // Additional parent references (non-selected), gray dashed
     C2 -> B1 [color=gray60, penwidth=1.0, style=dashed];
@@ -60,8 +60,8 @@ digraph tie_breaking_example {
     { rank=same; Virtual; }
     { rank=same; C4; }
     { rank=same; B4; C3; }
-    { rank=same; B3; H1; }
-    { rank=same; B2; C2; }
+    { rank=same; B3; }
+    { rank=same; B2; C2; H1; }
     { rank=same; B1; C1; }
     { rank=same; CG; }
 
