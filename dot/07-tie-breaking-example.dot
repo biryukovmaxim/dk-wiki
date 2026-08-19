@@ -1,68 +1,70 @@
 digraph tie_breaking_example {
     rankdir=TB;
+    newrank=true;
     nodesep=0.8;
-    ranksep=0.1;
+    ranksep=0.35;
     node [shape=circle, style=filled, fontsize=10, width=0.6, height=0.6];
     edge [arrowsize=0.6, color=gray60];
 
-    label="Tie-Breaking: subgroup with earliest latest-witness wins";
+    label="Tie-Breaking: the subgroup whose latest witness has the lowest blue work wins\ndoublecircle = high-rank witness (w1 = against subgroup 1, w2 = against subgroup 2) · bw = blue work";
 
-    CG [label="CG", fillcolor=orange, shape=doublecircle];
+    CG [label="CG", fillcolor=orange, shape=doublecircle, xlabel="bw 0"];
 
     Virtual [label="Virtual", shape=circle, style=dotted, fillcolor=white];
 
     subgraph cluster_left {
-        label="Reference Cluster F";
+        label="Subgroup 1: attacker chain (merges nothing)";
         labelloc=t;
-        style="dashed";
-        color=blue;
-        fillcolor=moccasin;
-        style="dashed,filled";
-        B [label="B", fillcolor=lightskyblue, shape=doublecircle];
-        D [label="D", fillcolor=lightskyblue, shape=doublecircle];
-        F [label="F", fillcolor=lightskyblue];
-        T1 [label="T1", fillcolor=lightskyblue];
+        style=dashed;
+        color=salmon;
+        B1 [label="B1", fillcolor=lightskyblue, style="filled,dashed", xlabel="bw 1"];
+        B2 [label="B2", fillcolor=lightskyblue, style="filled,dashed", shape=doublecircle, xlabel="bw 2\nw2"];
+        B3 [label="B3", fillcolor=lightskyblue, style="filled,dashed", shape=doublecircle, xlabel="bw 3\nw2"];
+        B4 [label="B4", fillcolor=lightskyblue, style="filled,dashed", shape=doublecircle, xlabel="bw 4\nw2"];
     }
 
     subgraph cluster_right {
+        label="Subgroup 2: honest chain (C2 merges B1)";
         labelloc=t;
-        style="dashed";
-        color=orange;
-        C [label="C", fillcolor=lightskyblue, shape=doublecircle];
-        E [label="E", fillcolor=lightskyblue];
-        G [label="G", fillcolor=lightskyblue];
-        T2 [label="T2", fillcolor=lightskyblue];
-        H [label="H", fillcolor=lightskyblue];
-        T3 [label="T3", fillcolor=lightskyblue];
+        style=dashed;
+        color=blue;
+        C1 [label="C1", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 1\nw1"];
+        C2 [label="C2", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 3\nw1"];
+        H1 [label="H1", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 4\nw1"];
+        C3 [label="C3", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 5\nw1"];
+        C4 [label="C4", fillcolor=lightskyblue, shape=doublecircle, xlabel="bw 6\nw1"];
     }
 
     CG_lbl [label="conflict genesis", shape=plaintext, style=filled, fillcolor=none, fontsize=10, fontcolor=gray40, width=0];
 
-    NOTE [label="Subgroup 1: chain = CG→B→D→F→T1\n  Witnesses: {B, D} (doublecircle)\n  Latest witness: D, blue_work(D) = 150\n\nSubgroup 2: chain = CG→C→E→G→T2\n  Witnesses: {C} (doublecircle)\n  Latest witness: C, blue_work(C) = 100\n\nWinner: Subgroup 2 (lower blue_work of latest witness)", shape=box, style=filled, fillcolor=lightcyan, fontsize=9, width=7];
+    NOTE [label="k = 3 (tie), k' = k-1 = 2 → witness if concurrent chain blocks > 2\n\nchain1 (attacker): CG→B1→B2→B3→B4\nchain2 (honest):   CG→C1→C2→C3→C4  (H1 merged at C3, C2 merges B1)\n\nAgainst subgroup 1: C1(4), C2(3), H1(3), C3(3), C4(3)\n  → latest witness C4, bw 6 (attacker still too wide at the very top)\nAgainst subgroup 2: B2(4), B3(4), B4(4); B1 spared (C2 merged it)\n  → latest witness B4, bw 4\n\nWinner: Subgroup 2 (4 < 6)", shape=box, style=filled, fillcolor=lightcyan, fontsize=9, width=7];
 
-    // Blue chain-parent edges
-    D -> B [color=blue, penwidth=2.0];
-    F -> D [color=blue, penwidth=2.0];
-    T1 -> F [color=blue, penwidth=2.0];
-    E -> C [color=blue, penwidth=2.0];
-    G -> E [color=blue, penwidth=2.0];
-    T2 -> G [color=blue, penwidth=2.0];
-    H -> E [color=blue, penwidth=2.0];
-    T3 -> H [color=blue, penwidth=2.0];
+    // Chain-parent edges (selected parent), thick blue
+    B4 -> B3 [color=blue, penwidth=2.0];
+    B3 -> B2 [color=blue, penwidth=2.0];
+    B2 -> B1 [color=blue, penwidth=2.0];
+    B1 -> CG [color=blue, penwidth=2.0];
+    C4 -> C3 [color=blue, penwidth=2.0];
+    C3 -> C2 [color=blue, penwidth=2.0];
+    C2 -> C1 [color=blue, penwidth=2.0];
+    C1 -> CG [color=blue, penwidth=2.0];
+    H1 -> C2 [color=blue, penwidth=2.0];
 
-    B -> CG [color=blue, penwidth=2.0];
-    C -> CG [color=blue, penwidth=2.0];
+    // Additional parent references (non-selected), gray dashed
+    C2 -> B1 [color=gray60, penwidth=1.0, style=dashed];
+    C3 -> H1 [color=gray60, penwidth=1.0, style=dashed];
+    Virtual -> B4 [color=gray60, penwidth=1.0, style=dashed];
+    Virtual -> C4 [color=gray60, penwidth=1.0, style=dashed];
 
-    // Cross edges
-    T2 -> H [color=gray60, penwidth=1.0, style=dashed];
-    F -> C [color=gray60, penwidth=1.0, style=dashed];
-    E -> B [color=gray60, penwidth=1.0, style=dashed];
+    // Ranking: future at top, past at bottom
+    { rank=same; Virtual; }
+    { rank=same; C4; }
+    { rank=same; B4; C3; }
+    { rank=same; B3; H1; }
+    { rank=same; B2; C2; }
+    { rank=same; B1; C1; }
+    { rank=same; CG; }
 
     CG -> CG_lbl [style=invis];
     CG_lbl -> NOTE [style=invis];
-
-    Virtual -> T1 [color=gray60, penwidth=1.0, style=dashed];
-    Virtual -> T2 [color=gray60, penwidth=1.0, style=dashed];
-    Virtual -> T3 [color=gray60, penwidth=1.0, style=dashed];
-
 }
